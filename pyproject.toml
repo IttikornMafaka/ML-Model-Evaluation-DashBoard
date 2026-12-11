@@ -1,0 +1,41 @@
+[project]
+name = "ml-evaluation-dashboard"
+version = "0.1.0"
+description = "AI-powered machine learning evaluation and recommendation dashboard"
+readme = "README.md"
+requires-python = ">=3.11"
+
+dependencies = [
+    # Data Processing
+    "pandas",
+    "numpy",
+
+    # AI and LLM
+    "langchain",
+    "langchain-openai",
+
+    # Schema and Validation
+    "pydantic>=2.0",
+    "pydantic-settings",
+
+    # Environment Configuration
+    "python-dotenv",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
