@@ -35,7 +35,7 @@ class DataInspector :
     def get_catagorical_columns(self) -> list : 
         return self.dataframe.select_dtypes(include=["object","string","category","bool"]).columns.tolist()
     
-    def get_descriprive_statistics(self) -> dict :
+    def get_descriptive_statistics(self) -> dict :
         numerical = self.dataframe.select_dtypes(include="number")
         min_value = numerical.min()
         max_value = numerical.max()
