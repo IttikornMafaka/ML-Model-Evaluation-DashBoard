@@ -10,7 +10,7 @@ class DataInspector :
         return {
             "total_rows" : self.dataframe.shape[0] , 
             "total_columns" : self.dataframe.shape[1] ,
-            "Dataframe shape " : self.dataframe.shape 
+            "dataframe_shape" : self.dataframe.shape
         }
         
     def get_data_type(self) -> dict  :

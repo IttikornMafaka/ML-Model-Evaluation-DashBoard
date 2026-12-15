@@ -52,6 +52,6 @@ quality and prepare it for machine learning.
 
 def get_data_advisor_prompt()->ChatPromptTemplate :
     return ChatPromptTemplate.from_messages([
-        ("system":SYSTEM_PROMPT),
-        ("human":HUMAN_PROMPT)
+        ("system",SYSTEM_PROMPT),
+        ("human",HUMAN_PROMPT)
     ])

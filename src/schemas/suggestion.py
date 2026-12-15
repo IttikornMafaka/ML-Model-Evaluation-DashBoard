@@ -24,7 +24,7 @@ class DataSuggestion(BaseModel) :
     # หลักฐานจาก DataInspector   
     evidence : str 
     recommendation : str 
-    methond : str 
+    method : str 
     reason : str 
     
     
