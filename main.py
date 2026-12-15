@@ -14,7 +14,7 @@ print("Data Loading Successful")
 print(dataframe.head())
 
 
-# 2. Data Inspection
+# 2. Data Inspection (ตรวจสอบ Data)
 inspector = DataInspector(dataframe)
 
 raw_report = inspector.inspect()
