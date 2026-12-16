@@ -71,12 +71,21 @@ def get_modified_method(suggestion: DataSuggestion) -> str:
 def user_decision(suggestion:DataSuggestion) -> SuggestionDecision : 
     while True : 
         decision = input("Approve (a) , rejected (r) , modified (m)").strip().lower()
-        if decision == 'a' :
+        if decision == 'a' or 'approve' :
             return SuggestionDecision(suggestion=suggestion,decision="approved",selected_method=suggestion.method)
-        elif decision == 'r' :
+        elif decision == 'r' or 'rejected':
             return SuggestionDecision(suggestion=suggestion,decision="rejected",selected_method=None)
-        elif decision == 'm' :
+        elif decision == 'm' or 'modified' :
             selected_method = get_modified_method(suggestion)
             return SuggestionDecision(suggestion=suggestion,decision="modified",selected_method=selected_method)
         else : 
             print("Invalid input. Please try again.")
+
+# คัดกรองคำแนะนำที่ผู้ใช้อนุญาตให้นำไปดำเนินการจริง
+def get_apptroved_suggestion(report:ApprovalReport) -> list[SuggestionDecision] :
+    approved_suggestions = []
+    for decision in report.decisions : 
+        if decision.decision in ["approved","modified"] :
+            approved_suggestions.append(decision)
+    return approved_suggestions
+    

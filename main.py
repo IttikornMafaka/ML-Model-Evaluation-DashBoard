@@ -3,7 +3,7 @@ from src.data.inspector import DataInspector
 from src.ai.data_advisor import generate_suggestions
 from src.schemas.suggestion import SuggestionReport
 from src.schemas.inspection import InspectionReport
-
+from src.workflow.human_review import review_suggestion , get_apptroved_suggestion
 
 # 1. Data Loading
 loader = Dataloader()
@@ -32,12 +32,24 @@ print(report.model_dump_json(indent=2))
 # 4. Generate AI Suggestions
 suggestions = generate_suggestions(report)
 
+print("\nAI Suggestion Report")
+print(suggestions.model_dump_json(indent=2))
 
-# 5. Validate AI Output
-assert isinstance(suggestions, SuggestionReport)
+# Human-in-the-Loop
+approval_report = review_suggestion(suggestions)
+
+print("\nApproval Report")
+print(approval_report.model_dump_json(indent=2))
 
 
-# 6. Display Result
-print("\nAI Data Advisor Result")
+# Filter Approved Suggestions
+approved_suggestions = get_approved_suggestions(
+    approval_report
+)
 
-print(suggestions.model_dump_json(indent=4))
+print("\nApproved Suggestions")
+
+for decision in approved_suggestions:
+    print(f"Column: {decision.suggestion.column}")
+    print(f"Method: {decision.selected_method}")
+    print(f"Decision: {decision.decision}")
