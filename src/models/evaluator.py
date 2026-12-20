@@ -1,5 +1,10 @@
 from typing import Literal
 import math
+import pandas as pd
+import numpy as np
+from sklearn.metrics import accuracy_score,precision_score,recall_score,f1_score,confusion_matrix,classification_report ,mean_absolute_error,mean_squared_error,root_mean_squared_error,r2_score
+from sklearn.utils.multiclass import unique_labels
+
 
 def rank_models(results: dict,task: Literal["classification", "regression"]) -> list[dict]:
 
@@ -36,13 +41,36 @@ def rank_models(results: dict,task: Literal["classification", "regression"]) -> 
         })
 
     # จัดอันดับ Model
-    leaderboard.sort(
-        key=lambda item: item["score"],
-        reverse=reverse
-    )
+    leaderboard.sort(key=lambda item: item["score"],reverse=reverse)
 
     # เพิ่มลำดับของ Model
     for rank, model in enumerate(leaderboard, start=1):
         model["rank"] = rank
 
     return leaderboard
+
+
+def evaluate_classification(y_test: pd.Series,y_pred: np.ndarray) -> dict:
+
+    labels = unique_labels(y_test, y_pred)
+
+    return {
+        "accuracy": float(accuracy_score(y_test, y_pred)),
+        "precision": float(precision_score(y_test, y_pred,average="weighted",zero_division=0)),
+        "recall": float(recall_score(y_test, y_pred,average="weighted",zero_division=0)),
+        "f1_score": float(f1_score(y_test, y_pred,average="weighted",zero_division=0)),
+        "macro_f1": float(f1_score(y_test, y_pred,average="macro",zero_division=0)),
+
+        "labels": labels.tolist(),
+
+        "confusion_matrix": confusion_matrix(y_test, y_pred,labels=labels).tolist(),
+        "classification_report": classification_report(y_test, y_pred,output_dict=True,zero_division=0)
+    }
+    
+def evaluate_regression(y_test:pd.Series,y_pred:np.ndarray) -> dict :
+    return {
+        "mae": float(mean_absolute_error(y_test, y_pred)),
+        "mse": float(mean_squared_error(y_test, y_pred)),
+        "rmse": float(root_mean_squared_error(y_test,y_pred)),
+        "r2": float(r2_score(y_test,y_pred))
+    }
