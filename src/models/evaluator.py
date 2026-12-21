@@ -4,7 +4,8 @@ import pandas as pd
 import numpy as np
 from sklearn.metrics import accuracy_score,precision_score,recall_score,f1_score,confusion_matrix,classification_report ,mean_absolute_error,mean_squared_error,root_mean_squared_error,r2_score
 from sklearn.utils.multiclass import unique_labels
-
+from time import perf_counter
+from sklearn.pipeline import Pipeline
 
 def rank_models(results: dict,task: Literal["classification", "regression"]) -> list[dict]:
 
@@ -49,10 +50,10 @@ def rank_models(results: dict,task: Literal["classification", "regression"]) -> 
 
     return leaderboard
 
-
+# ndarray ประเภทข้อมูล Array ของ NumPy ซึ่งสามารถจัดเก็บข้อมูลได้หลายมิติ
 def evaluate_classification(y_test: pd.Series,y_pred: np.ndarray) -> dict:
-
-    labels = unique_labels(y_test, y_pred)
+    # 
+    labels = unique_labels(y_test, y_pred) # unique_labels() คืนค่าเป็น np.ndarray เราจึงแปลงเป็น Python List เพื่อให้ง่ายต่อการส่งข้อมูลผ่าน JSON
 
     return {
         "accuracy": float(accuracy_score(y_test, y_pred)),
@@ -73,4 +74,24 @@ def evaluate_regression(y_test:pd.Series,y_pred:np.ndarray) -> dict :
         "mse": float(mean_squared_error(y_test, y_pred)),
         "rmse": float(root_mean_squared_error(y_test,y_pred)),
         "r2": float(r2_score(y_test,y_pred))
+    }
+    
+def evaluate_model(pipeline:Pipeline,x_test:pd.DataFrame,y_test:pd.Series,task:Literal["classification","regression"]) -> dict :
+    if task not in ["classification","regression"] : 
+        raise ValueError(f"Unsupported task: {task}")
+    
+    start_time = perf_counter()
+    
+    y_pred = pipeline.predict(x_test)
+    
+    prediction_time = perf_counter - start_time
+    
+    if task == "classification" :
+        metrics = evaluate_classification()
+    elif task == "regression" :
+        metrics = evaluate_regression()
+    return {
+        "task": task,
+        "metrics": metrics,
+        "prediction_time": prediction_time
     }
