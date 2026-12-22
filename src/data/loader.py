@@ -1,7 +1,7 @@
 import pandas as pd  
 from pathlib import Path 
 
-class Dataloader : 
+class DataLoader : 
     # Validate File  กระบวนการตรวจสอบความถูกต้องของไฟล์ก่อนนำเข้าสู่ระบบ
     def validate_file(self,file_path:str) -> None :
         path = Path(file_path)

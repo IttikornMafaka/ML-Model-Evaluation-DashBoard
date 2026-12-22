@@ -12,6 +12,23 @@ from src.schemas.model_advisor import ModelAdvisorReport
 from src.models.persistence import save_model, save_report , load_report
 
 
+
+def create_experiment(base_path: str = "artifacts/experiments") -> tuple[str, Path]:
+
+    # Generate unique experiment ID
+    experiment_id = str(uuid4())
+
+    # Create experiment path
+    experiment_path = Path(base_path) / experiment_id
+
+    # Create experiment directory
+    experiment_path.mkdir(
+        parents=True,
+        exist_ok=False
+    )
+
+    return experiment_id, experiment_path
+
 def save_experiment(
     experiment_path: Path,
     metadata: ExperimentMetadata,
@@ -182,3 +199,29 @@ def compare_experiments(experiment_ids: list[str],base_path: str = "artifacts/ex
         raise ValueError("Experiments must have the same task")
 
     return comparison
+
+
+def build_experiment_metadata(
+    experiment_id: str,
+    experiment_name: str,
+    file_path: str,
+    dataframe: pd.DataFrame,
+    target_column: str,
+    test_size: float,
+    benchmark_report: BenchmarkReport,
+    random_state: int = 42
+) -> ExperimentMetadata:
+
+    return ExperimentMetadata(
+        experiment_id=experiment_id,
+        experiment_name=experiment_name,
+        dataset_name=Path(file_path).name,
+        total_rows=dataframe.shape[0],
+        total_columns=dataframe.shape[1],
+        target_column=target_column,
+        task=benchmark_report.task,
+        test_size=test_size,
+        random_state=random_state,
+        cv_folds=benchmark_report.cv_folds,
+        best_model=benchmark_report.best_model
+    )

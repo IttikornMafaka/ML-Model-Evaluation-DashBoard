@@ -60,21 +60,16 @@ def split_features_target(dataframe:pd.DataFrame,target:str) -> tuple[pd.DataFra
     y = dataframe[target]
     return x , y 
 
+def split_dataset(x: pd.DataFrame,y: pd.Series,task: str,test_size: float = 0.2,random_state: int = 42) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
 
-def split_dataset(x:pd.DataFrame,y:pd.Series,task:Literal["Classification","Regression"],test_size:float,random_state = 42)  -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series] :
-    while True :
-        try : 
-            test_size = float(input("Test size (0.1 - 0.4) : "))
-            if 0.1 <= test_size <= 0.4 :
-                break
-            print("Test size must be between 0.1 and 0.4")
-        except ValueError :     
-            print("Please enter a valid number")
-    
-    # stratify=y ช่วยรักษาสัดส่วนของแต่ละ Class ให้ใกล้เคียงกับ Dataset ต้นฉบับ
-    if task == "Classification" :
-        stratify = y 
-    else :
-        stratify = None 
-    X_train , X_test , y_train , y_test = train_test_split(x,y,test_size=test_size,random_state=random_state,stratify=stratify)
-    return X_train ,X_test ,y_train,y_test 
+    if not 0.1 <= test_size <= 0.4:
+        raise ValueError("Test size must be between 0.1 and 0.4")
+
+    if task not in ["classification", "regression"]:
+        raise ValueError("Invalid task")
+
+    stratify = y if task == "classification" else None
+
+    x_train, x_test, y_train, y_test = train_test_split(x,y,test_size=test_size,random_state=random_state,stratify=stratify)
+
+    return x_train, x_test, y_train, y_test

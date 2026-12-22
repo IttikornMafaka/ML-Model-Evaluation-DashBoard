@@ -1,13 +1,13 @@
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
-
+from typing import Literal
 from src.models.registry import get_models
 from src.models.trainer import train_model,cross_validate_models
 from src.models.evaluator import rank_models,evaluate_model
 
 
-def benchmark_model(preprocesser:ColumnTransformer,x_test:pd.DataFrame,x_train:pd.DataFrame,y_train:pd.Series,y_test:pd.Series,task:Literal["classification","regression"],cv:int=5,random_state:int=42) -> tuple[Pipeline,dict] :
+def benchmark_models(preprocesser:ColumnTransformer,x_test:pd.DataFrame,x_train:pd.DataFrame,y_train:pd.Series,y_test:pd.Series,task:Literal["classification","regression"],cv:int=5,random_state:int=42) -> tuple[Pipeline,dict] :
     models = get_models(task,random_state)
     
     result = cross_validate_models(
