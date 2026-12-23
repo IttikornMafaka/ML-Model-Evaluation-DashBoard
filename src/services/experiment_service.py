@@ -1,10 +1,10 @@
 from pathlib import Path
 from uuid import UUID
 import pandas as pd
-from src.schemas.experiment_request import ExperimentCreateRequest,ExperimentCreateResponse
+from src.schemas.experiment_request import ExperimentCreateRequest,ExperimentCreateResponse , ExperimentComparisonRequest
 from src.services.dataset_service import load_dataset , get_dataset_metadata
 from src.data.preparation import validate_target,split_features_target,split_dataset
-from src.experiments.tracker import create_experiment , save_experiment , build_experiment_metadata
+from src.experiments.tracker import create_experiment , save_experiment , build_experiment_metadata , list_experiments , get_experiment , compare_experiments 
 from src.models.persistence import save_report , load_report
 from src.data.inspector import DataInspector
 from src.schemas.inspection import InspectionReport
@@ -16,8 +16,7 @@ from src.data.preprocessor import SUPPORTED_METHODS,validate_operation, build_pr
 from src.ai.model_advisor import generate_model_advice
 from src.models.benchmark import benchmark_models
 from src.schemas.benchmark import BenchmarkReport
-
-
+from src.schemas.experiment import ExperimentMetadata , ExperimentDetailResponse
 
 
 EXPERIMENT_DIR = Path("artifacts/experiments")
@@ -335,13 +334,14 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
     # 5. Run Model Benchmark
     trained_pipeline, raw_report = benchmark_models(
         preprocessor=preprocessor,
-        X_train=x_train,
-        X_test=x_test,
+        x_train=x_train,
+        x_test=x_test,
         y_train=y_train,
         y_test=y_test,
         task=config.task,
         cv=config.cv_folds,
-        random_state=config.random_state
+        random_state=config.random_state,
+        enable_tuning=config.enable_tuning
     )
 
     # 6. Validate Benchmark Report
@@ -386,3 +386,52 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
     )
 
     return benchmark_report
+
+
+def get_experiment_history() -> list[ExperimentMetadata]:
+    
+    experiments = list_experiments()
+
+    return experiments
+
+def get_experiment_detail(experiment_id: str) -> ExperimentDetailResponse:
+
+    # Load experiment reports
+    experiment = get_experiment(experiment_id)
+
+    # Validate response structure
+    return ExperimentDetailResponse.model_validate(experiment)
+
+def compare_experiment_results(request: ExperimentComparisonRequest) -> list[dict]:
+
+    # Convert UUID to string
+    experiment_ids = [
+        str(experiment_id)
+        for experiment_id in request.experiment_ids
+    ]
+
+    # Validate duplicate experiment IDs
+    if len(experiment_ids) != len(set(experiment_ids)):
+        raise ValueError("Duplicate experiment IDs")
+
+    # Compare experiments
+    results = compare_experiments(experiment_ids)
+
+    return results
+
+
+def get_experiment_model_path(experiment_id: str) -> Path:
+
+    # Get experiment directory
+    experiment_path = get_experiment_path(experiment_id)
+
+    # Get model file path
+    model_path = experiment_path / "best_model.joblib"
+
+    # Validate model file
+    if not model_path.is_file():
+        raise FileNotFoundError(
+            "Trained model not found"
+        )
+
+    return model_path

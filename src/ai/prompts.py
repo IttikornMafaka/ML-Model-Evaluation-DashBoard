@@ -111,6 +111,47 @@ Benchmark Report:
 Provide a detailed model analysis and recommendation
 based on the supplied evidence.
 """
+TUNING_ANALYSIS_INSTRUCTIONS = """
+Hyperparameter Tuning Analysis:
+
+1. Analyze the baseline and tuned cross-validation scores
+   for each successfully tuned model.
+
+2. Explain whether hyperparameter tuning improved,
+   maintained, or reduced model performance.
+
+3. Explain the purpose of the selected hyperparameters
+   and their potential effects on model behavior.
+
+4. Do not claim that an individual hyperparameter caused
+   a performance improvement unless the report contains
+   sufficient evidence.
+
+5. Analyze the computational trade-offs using the
+   available tuning time and performance improvement.
+
+6. Acknowledge failed tuning attempts in the summary.
+   Do not invent scores or parameters for failed models.
+
+7. Clearly distinguish baseline cross-validation,
+   tuned cross-validation, and final test evaluation.
+
+8. Do not claim that improved cross-validation scores
+   guarantee better performance on unseen data.
+
+9. Explain why the final selected model is either a
+   baseline model or a tuned model.
+
+10. Generate one tuning analysis for each successfully
+    tuned model. If tuning was not performed, return an
+    empty tuning_analyses list.
+
+11. Recommend the final model recorded in the benchmark
+    report. Do not independently change the selected model.
+
+12. Use only information provided in the benchmark report.
+"""
+SYSTEM_PROMPT = (SYSTEM_PROMPT + "\n\n" + TUNING_ANALYSIS_INSTRUCTIONS)
 
 def get_model_advisor_prompt() -> ChatPromptTemplate:
     

@@ -1,12 +1,14 @@
 from uuid import UUID
 from fastapi import APIRouter, HTTPException
-
-from src.schemas.experiment_request import ExperimentCreateRequest,ExperimentCreateResponse
-
+from src.schemas.prediction import PredictionRequest , PredictionResponse
+from src.schemas.experiment_request import ExperimentCreateRequest,ExperimentCreateResponse , ExperimentComparisonRequest
+from src.schemas.experiment import ExperimentMetadata , ExperimentDetailResponse 
+from src.services.experiment_service import get_experiment_history , get_experiment_detail , compare_experiment_results , get_experiment_model_path
 from src.schemas.suggestion import SuggestionReport
 from src.schemas.approval import ApprovalReport
 from src.schemas.approval_request import ApprovalRequest
 from src.schemas.benchmark import BenchmarkReport
+from src.services.prediction_service import predict
 
 from src.services.experiment_service import initialize_experiment,generate_experiment_suggestions,approve_experiment_suggestions,run_experiment
 
@@ -75,6 +77,83 @@ def run_experiment_endpoint(experiment_id: UUID) -> BenchmarkReport:
     try:
         return run_experiment(
             str(experiment_id)
+        )
+
+    except FileNotFoundError as e:
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        ) from e
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        ) from e
+        
+@router.get("",response_model=list[ExperimentMetadata])
+def list_experiments_endpoint() -> list[ExperimentMetadata]:
+
+    return get_experiment_history()
+
+
+@router.get("/{experiment_id}",response_model=ExperimentDetailResponse)
+def get_experiment_detail_endpoint(experiment_id: UUID) -> ExperimentDetailResponse:
+
+    try:
+        return get_experiment_detail(str(experiment_id))
+
+    except FileNotFoundError as e:
+        raise HTTPException(
+            status_code=404,
+            detail="Experiment or report not found"
+        ) from e
+        
+@router.post("/compare",response_model=list[dict])
+def compare_experiments_endpoint(request: ExperimentComparisonRequest) -> list[dict]:
+    try:
+        return compare_experiment_results(request)
+
+    except FileNotFoundError as e:
+        raise HTTPException(
+            status_code=404,
+            detail="Experiment or report not found"
+        ) from e
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        ) from e
+        
+@router.get("/{experiment_id}/model")
+def download_model_endpoint(experiment_id: UUID) -> FileResponse:
+
+    try:
+        model_path = get_experiment_model_path(
+            str(experiment_id)
+        )
+
+        return FileResponse(
+            path=model_path,
+            media_type="application/octet-stream",
+            filename=f"{experiment_id}_best_model.joblib"
+        )
+
+    except FileNotFoundError as e:
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        ) from e
+        
+        
+@router.post("/{experiment_id}/predict",response_model=PredictionResponse)
+def predict_endpoint(experiment_id: UUID,request: PredictionRequest) -> PredictionResponse:
+
+    try:
+        return predict(
+            experiment_id=str(experiment_id),
+            request=request
         )
 
     except FileNotFoundError as e:

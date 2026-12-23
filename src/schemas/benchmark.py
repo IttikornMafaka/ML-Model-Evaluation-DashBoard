@@ -1,6 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict
-
+from src.schemas.tuning import TuningReport
 
 class MetricSummary(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -67,12 +67,30 @@ class BenchmarkReport(BaseModel):
 
     total_models: int = Field(ge=1)
 
+    cv_results: dict[str, CVResult]
+
     leaderboard: list[LeaderboardEntry]
 
-    cv_results: dict[str, CVResult]
+    tuning_report: TuningReport | None = None
+
+    final_selection: FinalModelSelection | None = None
 
     best_model: str
 
     training_time: float = Field(ge=0)
 
     final_evaluation: FinalEvaluation
+    
+    
+class FinalModelSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_name: str
+
+    source: Literal["baseline", "tuned"]
+
+    score: float
+
+    best_params: dict[
+        str, int | float | str | bool | None
+    ]

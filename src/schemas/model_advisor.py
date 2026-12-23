@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict , Field
 
 
 class ModelAnalysis(BaseModel):
@@ -29,6 +29,19 @@ class ModelRecommendation(BaseModel):
 
     next_steps: list[str]
     
+class TuningAnalysis(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_name: str
+
+    performance_analysis: str
+
+    parameter_analysis: str
+
+    computational_tradeoff: str
+
+    limitations: list[str]
+    
 class ModelAdvisorReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -36,4 +49,7 @@ class ModelAdvisorReport(BaseModel):
 
     model_analyses: list[ModelAnalysis]
 
+    tuning_analyses: list[TuningAnalysis] = Field(default_factory=list)
+
     recommendation: ModelRecommendation
+    

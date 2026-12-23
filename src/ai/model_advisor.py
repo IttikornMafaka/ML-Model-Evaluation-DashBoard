@@ -26,6 +26,41 @@ def get_model_advisor_chain():
 
     return chain
 
+def validate_tuning_analysis(report: BenchmarkReport,advice: ModelAdvisorReport) -> None:
+
+    # 1. Get successfully tuned models
+    successful_models = set()
+
+    if report.tuning_report is not None:
+
+        successful_models = {
+            result.model_name
+            for result in report.tuning_report.results
+            if result.status == "success"
+        }
+
+    # 2. Get AI tuning analyses
+    analyzed_models = [
+        analysis.model_name
+        for analysis in advice.tuning_analyses
+    ]
+
+    # 3. Validate model existence
+    for model_name in analyzed_models:
+
+        if model_name not in successful_models:
+            raise ValueError(
+                f"Invalid tuning analysis: {model_name}"
+            )
+
+    # 4. Validate duplicate analysis
+    if len(analyzed_models) != len(set(analyzed_models)):
+        raise ValueError("Duplicate tuning analysis")
+
+    # 5. Validate completeness
+    if set(analyzed_models) != successful_models:
+        raise ValueError("Incomplete tuning analysis")
+
 def generate_model_advice(report: BenchmarkReport) -> ModelAdvisorReport:
 
     chain = get_model_advisor_chain()
@@ -38,46 +73,39 @@ def generate_model_advice(report: BenchmarkReport) -> ModelAdvisorReport:
 
 def validate_model_advice(report: BenchmarkReport,advice: ModelAdvisorReport) -> None:
 
-    # รวบรวมชื่อโมเดลที่ประเมินสำเร็จ
-    valid_models = set()
+    # 1. Get successful baseline models
+    valid_models = {
+        entry.model_name
+        for entry in report.leaderboard
+    }
 
-    for model_name, result in report.cv_results.items():
-        if result.status == "success":
-            valid_models.add(model_name)
+    # 2. Get AI analyzed models
+    analyzed_models = [
+        analysis.model_name
+        for analysis in advice.model_analyses
+    ]
 
-    # ตรวจสอบ Recommended Model
-    recommended_model = advice.recommendation.recommended_model
-
-    if recommended_model not in valid_models:
-        raise ValueError(
-            f"Invalid recommended model: {recommended_model}"
-        )
-
-    # ตรวจสอบว่าตรงกับ Best Model
-    if recommended_model != report.best_model:
-        raise ValueError(
-            "Recommended model does not match best model"
-        )
-
-    # ตรวจสอบผลการวิเคราะห์แต่ละ Model
-    analyzed_models = set()
-
-    for analysis in advice.model_analyses:
-
-        model_name = analysis.model_name
+    # 3. Validate model existence
+    for model_name in analyzed_models:
 
         if model_name not in valid_models:
             raise ValueError(
                 f"Invalid analyzed model: {model_name}"
             )
 
-        if model_name in analyzed_models:
-            raise ValueError(
-                f"Duplicate model analysis: {model_name}"
-            )
+    # 4. Validate duplicate analysis
+    if len(analyzed_models) != len(set(analyzed_models)):
+        raise ValueError("Duplicate model analysis")
 
-        analyzed_models.add(model_name)
-
-    # ตรวจสอบว่าวิเคราะห์ครบทุก Model
-    if analyzed_models != valid_models:
+    # 5. Validate analysis completeness
+    if set(analyzed_models) != valid_models:
         raise ValueError("Incomplete model analysis")
+
+    # 6. Validate recommended model
+    if advice.recommendation.recommended_model != report.best_model:
+        raise ValueError(
+            "AI recommendation does not match best model"
+        )
+
+    # 7. Validate tuning analysis
+    validate_tuning_analysis(report, advice)

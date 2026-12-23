@@ -1,7 +1,11 @@
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 from datetime import datetime, timezone
-
+from src.schemas.inspection import InspectionReport
+from src.schemas.suggestion import SuggestionReport
+from src.schemas.approval import ApprovalReport
+from src.schemas.benchmark import BenchmarkReport
+from src.schemas.model_advisor import ModelAdvisorReport
 
 class ExperimentMetadata(BaseModel):
 
@@ -30,3 +34,14 @@ class ExperimentMetadata(BaseModel):
     best_model: str
 
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    
+class ExperimentDetailResponse(BaseModel) :
+    model_config = ConfigDict(extra="forbid")
+    
+    metadata : ExperimentMetadata
+    inspection : InspectionReport
+    suggestions : SuggestionReport
+    approval : ApprovalReport
+    benchmark : BenchmarkReport
+    model_advice : ModelAdvisorReport
+    
