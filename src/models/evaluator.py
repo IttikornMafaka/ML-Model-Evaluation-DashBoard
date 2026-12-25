@@ -7,8 +7,16 @@ from sklearn.utils.multiclass import unique_labels
 from time import perf_counter
 from sklearn.pipeline import Pipeline
 
-def rank_models(results: dict,task: Literal["classification", "regression"]) -> list[dict]:
+from typing import Literal
+import math
 
+
+def rank_models(cv_results: dict,task: Literal["classification", "regression"]) -> list[dict]:
+
+    leaderboard = []
+    errors = {}
+
+    # กำหนด Metric สำหรับจัดอันดับ
     if task == "classification":
         metric = "test_f1"
         reverse = True
@@ -20,32 +28,88 @@ def rank_models(results: dict,task: Literal["classification", "regression"]) -> 
     else:
         raise ValueError(f"Unsupported task: {task}")
 
-    leaderboard = []
+    # ตรวจสอบผลลัพธ์ของแต่ละ Model
+    for model_name, result in cv_results.items():
 
-    for model_name, result in results.items():
+        # Debug
+        print(f"\nModel: {model_name}")
+        print(f"Result: {result}")
 
-        # ข้าม Model ที่ประเมินไม่สำเร็จ
-        if result["status"] != "success":
+        # ข้าม Model ที่ Train ไม่สำเร็จ
+        if result.get("status") == "failed":
+
+            errors[model_name] = result.get(
+                "error",
+                "Unknown training error"
+            )
+
             continue
 
-        score = result["metrics"][metric]["mean"]
+        # ตรวจสอบ Metrics
+        metrics = result.get("metrics")
 
-        # ข้ามคะแนนที่เป็น NaN หรือ Infinity
-        if not math.isfinite(score):
+        if not isinstance(metrics, dict) or not metrics:
+
+            errors[model_name] = (
+                f"Missing metrics. "
+                f"Available keys: {list(result.keys())}"
+            )
+
             continue
 
-        leaderboard.append({
-            "model_name": model_name,
-            "metric": metric,
-            "score": score,
-            "metrics": result["metrics"]
-        })
+        # ตรวจสอบ Metric ที่ใช้จัดอันดับ
+        if metric not in metrics:
 
-    # จัดอันดับ Model
-    leaderboard.sort(key=lambda item: item["score"],reverse=reverse)
+            errors[model_name] = (
+                f"Missing metric: {metric}. "
+                f"Available metrics: {list(metrics.keys())}"
+            )
 
-    # เพิ่มลำดับของ Model
-    for rank, model in enumerate(leaderboard, start=1):
+            continue
+
+        # ดึงคะแนนเฉลี่ยจาก Cross Validation
+        metric_summary = metrics[metric]
+
+        if not isinstance(metric_summary, dict):
+
+            errors[model_name] = (
+                f"Invalid metric structure: {metric}"
+            )
+
+            continue
+
+        score = metric_summary.get("mean")
+
+        # ตรวจสอบคะแนน
+        if score is None or not math.isfinite(score):
+
+            errors[model_name] = (
+                f"Invalid score: {score}"
+            )
+
+            continue
+
+        # เพิ่ม Model เข้า Leaderboard
+        leaderboard.append({"model_name": model_name,"metric": metric,"score": float(score),"metrics": metrics})
+
+    # ตรวจสอบว่ามี Model สำเร็จอย่างน้อย 1 ตัว
+    if not leaderboard:
+        raise ValueError(
+            f"No successful baseline models. "
+            f"Errors: {errors}"
+        )
+
+    # เรียงอันดับ Model
+    leaderboard.sort(
+        key=lambda item: item["score"],
+        reverse=reverse
+    )
+
+    # กำหนด Rank
+    for rank, model in enumerate(
+        leaderboard,
+        start=1
+    ):
         model["rank"] = rank
 
     return leaderboard
@@ -84,12 +148,12 @@ def evaluate_model(pipeline:Pipeline,x_test:pd.DataFrame,y_test:pd.Series,task:L
     
     y_pred = pipeline.predict(x_test)
     
-    prediction_time = perf_counter - start_time
+    prediction_time = perf_counter() - start_time
     
     if task == "classification" :
-        metrics = evaluate_classification()
+        metrics = evaluate_classification(y_test, y_pred)
     elif task == "regression" :
-        metrics = evaluate_regression()
+        metrics = evaluate_regression(y_test,y_pred)
     return {
         "task": task,
         "metrics": metrics,

@@ -52,18 +52,18 @@ def save_report(report:BaseModel,file_path:str) -> Path  :
     return path 
 
 
-def load_report(file_path:str,schema:type[BaseModel]) -> BaseModel :
+def load_report(file_path: str,schema: type[BaseModel]) -> BaseModel:
+
     path = Path(file_path)
-    
-    if not path.exists() :
-        raise ValueError("Model file does not exist")
-    
+
     if not path.is_file():
-        raise ValueError("Path is not a file")
-    
+        raise FileNotFoundError(
+            f"Report file not found: {path.name}"
+        )
+
     if path.suffix.lower() != ".json":
         raise ValueError("Only JSON files are supported")
-    
-    json_data =path.read_text(encoding="utf8")
-    report = schema.model_validate_json(json_data)
-    return report 
+
+    raw_data = path.read_text(encoding="utf-8")
+
+    return schema.model_validate_json(raw_data)

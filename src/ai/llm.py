@@ -6,5 +6,5 @@ import os
 load_dotenv()
 def get_llm() -> ChatHuggingFace : 
     endpoint = HuggingFaceEndpoint(model="Qwen/Qwen4-35B-A3B",huggingfacehub_api_token=os.getenv("HUGGINGFACEHUB_API_TOKEN"),
-                                   provider="auto",task="text-generation",max_new_tokens=2048,do_sample=False)
+                                   provider="auto",task="text-generation",max_new_tokens=8192,do_sample=False)
     return ChatHuggingFace(llm=endpoint)

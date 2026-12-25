@@ -37,7 +37,7 @@ def validate_target(dataframe:pd.DataFrame,target:str,task:Literal["Classificati
     target_data = dataframe[target]
     
     # ตรวจสอบ Missing Values
-    if target_data.isnull.sum().any() :
+    if target_data.isnull().any() :
         raise ValueError("Target contains missing values")
     
     # ตรวจสอบจำนวน Unique Values

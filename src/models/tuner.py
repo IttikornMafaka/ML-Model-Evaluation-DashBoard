@@ -67,20 +67,28 @@ def tune_model(model_name: str,model: BaseEstimator,preprocessor: ColumnTransfor
     # 7. Create tuning result
     result = {
         "model_name": model_name,
+
         "best_params": grid_search.best_params_,
+
         "best_score": best_score,
+
         "metric": (
             "f1_weighted"
             if task == "classification"
             else "rmse"
         ),
+
         "total_combinations": len(
             grid_search.cv_results_["params"]
         ),
-        "tuning_time": tuning_time
+
+        "tuning_time": float(tuning_time),
+
+        "refit_time": float(grid_search.refit_time_)
     }
 
     return grid_search.best_estimator_, result
+
 
 def tune_top_models(leaderboard: list[dict],models: dict[str, BaseEstimator],preprocessor: ColumnTransformer,x_train: pd.DataFrame,y_train: pd.Series,task: str,cv: int = 5,random_state: int = 42) -> tuple[dict[str, Pipeline], list[dict]]:
     

@@ -1,16 +1,33 @@
-from pydantic import BaseModel , ConfigDict
 from typing import Literal
-from src.schemas.suggestion import DataSuggestion
+from pydantic import BaseModel, ConfigDict, Field
 
-class SuggestionDecision(BaseModel) :
+from src.schemas.suggestion import DataSuggestion
+from src.schemas.approval_request import ManualOperation
+
+
+# เก็บผลการตัดสินใจของผู้ใช้
+class SuggestionDecision(BaseModel):
+
     model_config = ConfigDict(extra="forbid")
-    suggestion : DataSuggestion
-    
-    decision : Literal["Approve","Reject","Modified"]
-    
-    selected_method : str | None
-    
-class ApprovalReport(BaseModel) : 
+
+    suggestion: DataSuggestion
+
+    decision: Literal[
+        "approved",
+        "rejected",
+        "modified"
+    ]
+
+    selected_method: str | None = None
+
+
+# เก็บผลการอนุมัติทั้งหมด
+class ApprovalReport(BaseModel):
+
     model_config = ConfigDict(extra="forbid")
-    
-    decision : list[SuggestionDecision]
+
+    decisions: list[SuggestionDecision]
+
+    additional_operations: list[ManualOperation] = Field(
+        default_factory=list
+    )

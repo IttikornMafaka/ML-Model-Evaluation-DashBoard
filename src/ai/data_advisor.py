@@ -23,7 +23,7 @@ def get_data_advisor_chain() :
     
         # Add format Instruction ： คำสั่งที่บอก LLM ว่า ต้องตอบกลับมาในรูปแบบใด นำคำสั่งจาก Schema ไปแทนที่ Placeholder ใน Prompt
         # เป็นการนำ Format Instructions ที่สร้างจาก Schema มาแทนที่ตัวแปร {format_instructions} ภายใน Prompt ล่วงหน้า
-    prompt= prompt.partial(format_instruction=parser.get_format_instructions())
+    prompt= prompt.partial(format_instructions=parser.get_format_instructions())
     
     # llm
     llm = get_llm()

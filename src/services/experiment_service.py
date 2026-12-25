@@ -1,25 +1,41 @@
+
 from pathlib import Path
 from uuid import UUID
+
 import pandas as pd
-from src.schemas.experiment_request import ExperimentCreateRequest,ExperimentCreateResponse , ExperimentComparisonRequest
-from src.services.dataset_service import load_dataset , get_dataset_metadata
-from src.data.preparation import validate_target,split_features_target,split_dataset
-from src.experiments.tracker import create_experiment , save_experiment , build_experiment_metadata , list_experiments , get_experiment , compare_experiments 
-from src.models.persistence import save_report , load_report
+from sklearn.compose import ColumnTransformer
+
+from src.ai.data_advisor import generate_suggestions
+from src.ai.model_advisor import generate_model_advice
 from src.data.inspector import DataInspector
+from src.data.preparation import split_dataset, split_features_target, validate_target
+from src.data.preprocessor import SUPPORTED_METHODS, build_preprocessor
+from src.experiments.tracker import (
+    build_experiment_metadata,
+    compare_experiments,
+    create_experiment,
+    get_experiment,
+    list_experiments,
+    save_experiment,
+)
+from src.models.benchmark import benchmark_models
+from src.models.persistence import load_report, save_report
+from src.schemas.approval import ApprovalReport, SuggestionDecision
+from src.schemas.approval_request import ApprovalRequest
+from src.schemas.benchmark import BenchmarkReport
+from src.schemas.experiment import ExperimentDetailResponse, ExperimentMetadata
+from src.schemas.experiment_request import (
+    ExperimentComparisonRequest,
+    ExperimentCreateRequest,
+    ExperimentCreateResponse,
+)
 from src.schemas.inspection import InspectionReport
 from src.schemas.suggestion import SuggestionReport
-from src.ai.data_advisor import generate_suggestions
-from src.schemas.approval_request import ApprovalRequest
-from src.schemas.approval import SuggestionDecision,ApprovalReport
-from src.data.preprocessor import SUPPORTED_METHODS,validate_operation, build_preprocessor
-from src.ai.model_advisor import generate_model_advice
-from src.models.benchmark import benchmark_models
-from src.schemas.benchmark import BenchmarkReport
-from src.schemas.experiment import ExperimentMetadata , ExperimentDetailResponse
+from src.services.dataset_service import get_dataset_metadata, load_dataset
 
 
 EXPERIMENT_DIR = Path("artifacts/experiments")
+
 
 def initialize_experiment(request: ExperimentCreateRequest) -> ExperimentCreateResponse:
 
@@ -40,7 +56,7 @@ def initialize_experiment(request: ExperimentCreateRequest) -> ExperimentCreateR
     )
 
     # Step 4: Validate Train/Test Split
-    x_train, x_test, y_train, y_test = split_dataset(
+    split_dataset(
         x=x,
         y=y,
         task=request.task,
@@ -62,9 +78,10 @@ def initialize_experiment(request: ExperimentCreateRequest) -> ExperimentCreateR
         experiment_id=experiment_id,
         status="created"
     )
-    
+
+
 def get_experiment_path(experiment_id: str) -> Path:
-    
+
     # Validate UUID
     experiment_id = str(UUID(experiment_id))
 
@@ -78,6 +95,7 @@ def get_experiment_path(experiment_id: str) -> Path:
         )
 
     return experiment_path
+
 
 def load_experiment_config(experiment_id: str) -> ExperimentCreateRequest:
 
@@ -94,6 +112,7 @@ def load_experiment_config(experiment_id: str) -> ExperimentCreateRequest:
     )
 
     return config
+
 
 def prepare_experiment_data(experiment_id: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
 
@@ -128,15 +147,14 @@ def prepare_experiment_data(experiment_id: str) -> tuple[pd.DataFrame, pd.DataFr
     # 6. Return Dataset
     return x_train, x_test, y_train, y_test
 
+
 def generate_experiment_suggestions(experiment_id: str) -> SuggestionReport:
 
     # 1. Get Experiment Path
     experiment_path = get_experiment_path(experiment_id)
 
     # 2. Prepare Dataset
-    x_train, x_test, y_train, y_test = (
-        prepare_experiment_data(experiment_id)
-    )
+    x_train, _, _, _ = prepare_experiment_data(experiment_id)
 
     # 3. Inspect Training Dataset
     inspector = DataInspector(x_train)
@@ -192,12 +210,27 @@ def load_experiment_suggestions(experiment_id: str) -> SuggestionReport:
 
     return suggestions
 
-def approve_experiment_suggestions(experiment_id: str,request: ApprovalRequest) -> ApprovalReport:
 
-    # 1. Load original suggestions
-    suggestion_report = load_experiment_suggestions(
-        experiment_id
+def _build_approved_preprocessor(
+    x_train: pd.DataFrame,
+    approval_report: ApprovalReport,
+) -> ColumnTransformer:
+    """Use the same operations for approval validation and training."""
+    approved_suggestions = [
+        decision
+        for decision in approval_report.decisions
+        if decision.decision in {"approved", "modified"}
+    ]
+    return build_preprocessor(
+        x_train=x_train,
+        approved_suggestions=approved_suggestions,
+        additional_operations=approval_report.additional_operations,
     )
+
+
+def approve_experiment_suggestions(experiment_id: str,request: ApprovalRequest,) -> ApprovalReport:
+    # 1. Load original suggestions
+    suggestion_report = load_experiment_suggestions(experiment_id)
 
     suggestions = suggestion_report.suggestions
 
@@ -206,7 +239,10 @@ def approve_experiment_suggestions(experiment_id: str,request: ApprovalRequest) 
 
     # 2. Validate total decisions
     if len(request.decisions) != len(suggestions):
-        raise ValueError("All suggestions must be reviewed")
+        raise ValueError(
+            f"All suggestions must be reviewed. Expected {len(suggestions)}, "
+            f"received {len(request.decisions)}"
+        )
 
     # 3. Process user decisions
     for item in request.decisions:
@@ -255,23 +291,17 @@ def approve_experiment_suggestions(experiment_id: str,request: ApprovalRequest) 
 
         decisions.append(decision)
 
-    # 4. Get approved and modified suggestions
-    approved_suggestions = [
-        decision for decision in decisions
-        if decision.decision in ["approved", "modified"]
-    ]
-
-    # 5. Validate preprocessing operations
-    x_train, _, _, _ = prepare_experiment_data(experiment_id)
-
-    validate_operation(x_train, approved_suggestions)
-
-    # 6. Create ApprovalReport
+    # 4. Keep all decisions for audit, including rejected suggestions.
     approval_report = ApprovalReport(
-        decisions=decisions
+        decisions=decisions,
+        additional_operations=request.additional_operations,
     )
 
-    # 7. Save ApprovalReport
+    # 5. Check the full plan before replacing the saved approval. No fitting here.
+    x_train, _, _, _ = prepare_experiment_data(experiment_id)
+    _build_approved_preprocessor(x_train, approval_report)
+
+    # 6. Save the validated plan.
     experiment_path = get_experiment_path(experiment_id)
 
     save_report(
@@ -294,6 +324,7 @@ def load_experiment_approval(experiment_id: str) -> ApprovalReport:
     )
 
     return approval_report
+
 
 def run_experiment(experiment_id: str) -> BenchmarkReport:
 
@@ -318,20 +349,10 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
         prepare_experiment_data(experiment_id)
     )
 
-    # 3. Get Approved Suggestions
-    approved_suggestions = [
-        decision
-        for decision in approval_report.decisions
-        if decision.decision in ["approved", "modified"]
-    ]
+    # 3. Rebuild the pipeline from the saved approval, including manual steps.
+    preprocessor = _build_approved_preprocessor(x_train, approval_report)
 
-    # 4. Build Preprocessor
-    preprocessor = build_preprocessor(
-        x_train,
-        approved_suggestions
-    )
-
-    # 5. Run Model Benchmark
+    # 4. Run Model Benchmark
     trained_pipeline, raw_report = benchmark_models(
         preprocessor=preprocessor,
         x_train=x_train,
@@ -344,24 +365,24 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
         enable_tuning=config.enable_tuning
     )
 
-    # 6. Validate Benchmark Report
+    # 5. Validate Benchmark Report
     benchmark_report = BenchmarkReport.model_validate(
         raw_report
     )
 
-    # 7. Generate AI Model Advice
+    # 6. Generate AI Model Advice
     model_advice = generate_model_advice(
         benchmark_report
     )
 
-    # 8. Load Dataset Information
+    # 7. Load Dataset Information
     dataframe = load_dataset(str(config.dataset_id))
 
     dataset_metadata = get_dataset_metadata(
         str(config.dataset_id)
     )
 
-    # 9. Create Experiment Metadata
+    # 8. Create Experiment Metadata
     metadata = build_experiment_metadata(
         experiment_id=experiment_id,
         experiment_name=config.experiment_name,
@@ -373,7 +394,7 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
         random_state=config.random_state
     )
 
-    # 10. Save Experiment
+    # 9. Save Experiment
     save_experiment(
         experiment_path,
         metadata,
@@ -389,10 +410,11 @@ def run_experiment(experiment_id: str) -> BenchmarkReport:
 
 
 def get_experiment_history() -> list[ExperimentMetadata]:
-    
+
     experiments = list_experiments()
 
     return experiments
+
 
 def get_experiment_detail(experiment_id: str) -> ExperimentDetailResponse:
 
@@ -401,6 +423,7 @@ def get_experiment_detail(experiment_id: str) -> ExperimentDetailResponse:
 
     # Validate response structure
     return ExperimentDetailResponse.model_validate(experiment)
+
 
 def compare_experiment_results(request: ExperimentComparisonRequest) -> list[dict]:
 

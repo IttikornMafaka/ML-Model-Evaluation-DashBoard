@@ -19,6 +19,8 @@ class TuningSuccess(BaseModel):
 
     total_combinations: int = Field(ge=1)
     tuning_time: float = Field(ge=0)
+    refit_time: float = Field(ge=0)
+    
 
 
 class TuningFailure(BaseModel):
@@ -36,7 +38,7 @@ class TuningReport(BaseModel):
 
     task: Literal["classification", "regression"]
     strategy: Literal["grid_search"] = "grid_search"
-
+    
     results: list[
         Annotated[
             TuningSuccess | TuningFailure,

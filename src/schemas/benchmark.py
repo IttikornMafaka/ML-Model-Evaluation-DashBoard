@@ -58,6 +58,18 @@ class FinalEvaluation(BaseModel):
 
     prediction_time: float = Field(ge=0)
     
+    
+class FinalModelSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    model_name: str
+
+    source: Literal["baseline", "tuned"]
+
+    score: float
+
+    best_params: dict[str, int | float | str | bool | None]
+    
 class BenchmarkReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -80,17 +92,3 @@ class BenchmarkReport(BaseModel):
     training_time: float = Field(ge=0)
 
     final_evaluation: FinalEvaluation
-    
-    
-class FinalModelSelection(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    model_name: str
-
-    source: Literal["baseline", "tuned"]
-
-    score: float
-
-    best_params: dict[
-        str, int | float | str | bool | None
-    ]

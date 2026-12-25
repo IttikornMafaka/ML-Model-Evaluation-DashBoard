@@ -25,7 +25,7 @@ def cross_validate_model(model:BaseEstimator,preprocesser:ColumnTransformer,x_tr
     
     if task == "classification" :
         scoring = {
-            "accurancy":"accurancy" ,
+            "accuracy":"accuracy" ,
             "precision": "precision_weighted",
             "recall": "recall_weighted",
             "f1": "f1_weighted"
@@ -72,7 +72,7 @@ def cross_validate_models(models:dict[str,BaseEstimator],preprocesser:ColumnTran
             summary = summarize_cv_results(scores)
             results[model_name] = {
                 "status":"success",
-                "metric" : summary
+                "metrics" : summary
             }
         except Exception as e :
             results[model_name] = {

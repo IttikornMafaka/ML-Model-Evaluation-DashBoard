@@ -9,8 +9,9 @@ from src.schemas.approval import ApprovalReport
 from src.schemas.approval_request import ApprovalRequest
 from src.schemas.benchmark import BenchmarkReport
 from src.services.prediction_service import predict
-
+from fastapi.responses import FileResponse
 from src.services.experiment_service import initialize_experiment,generate_experiment_suggestions,approve_experiment_suggestions,run_experiment
+import traceback
 
 router = APIRouter(prefix="/experiments",tags=["Experiments"])
 
@@ -74,18 +75,23 @@ def approve_suggestions_endpoint(experiment_id: UUID,request: ApprovalRequest) -
         
 @router.post("/{experiment_id}/run",response_model=BenchmarkReport)
 def run_experiment_endpoint(experiment_id: UUID) -> BenchmarkReport:
+
     try:
         return run_experiment(
             str(experiment_id)
         )
 
     except FileNotFoundError as e:
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=404,
             detail=str(e)
         ) from e
 
     except ValueError as e:
+        traceback.print_exc()
+
         raise HTTPException(
             status_code=400,
             detail=str(e)
