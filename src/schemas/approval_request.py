@@ -1,5 +1,5 @@
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field , model_validator
 
 
 # การตัดสินใจของผู้ใช้ต่อคำแนะนำ AI
@@ -18,7 +18,8 @@ class SuggestionDecisionRequest(BaseModel):
     selected_method: str | None = None
 
 
-# คำสั่งเพิ่มเติมที่ผู้ใช้กำหนดเอง
+
+# 2. Manual Operation
 class ManualOperation(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
@@ -37,13 +38,36 @@ class ManualOperation(BaseModel):
     ]
 
 
-# ข้อมูลที่รับเข้ามาจาก API
+# 3. Approval Request
 class ApprovalRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    decisions: list[SuggestionDecisionRequest]
+    # อนุมัติคำแนะนำทั้งหมด
+    approve_all: bool = False
 
+    # การตัดสินใจของผู้ใช้
+    decisions: list[SuggestionDecisionRequest] = Field(
+        default_factory=list
+    )
+
+    # คำสั่งเพิ่มเติมจากผู้ใช้
     additional_operations: list[ManualOperation] = Field(
         default_factory=list
     )
+
+    # ตรวจสอบ Suggestion Index ซ้ำ
+    @model_validator(mode="after")
+    def validate_decisions(self):
+
+        indexes = [
+            item.suggestion_index
+            for item in self.decisions
+        ]
+
+        if len(indexes) != len(set(indexes)):
+            raise ValueError(
+                "Duplicate suggestion indexes"
+            )
+
+        return self

@@ -9,8 +9,8 @@ from sklearn.pipeline import Pipeline
 
 from src.models.pipeline import build_pipeline
 
-def train_model(model:BaseEstimator,preprocessr:ColumnTransformer,x_train:pd.DataFrame,y_train:pd.Series) -> tuple[Pipeline,float] :
-    pipeline = build_pipeline(preprocessr,model)
+def train_model(model:BaseEstimator,preprocessor:ColumnTransformer,x_train:pd.DataFrame,y_train:pd.Series) -> tuple[Pipeline,float] :
+    pipeline = build_pipeline(preprocessor,model)
     
     start_time = perf_counter()
     
@@ -51,32 +51,75 @@ def cross_validate_model(model:BaseEstimator,preprocesser:ColumnTransformer,x_tr
     )
     return scores 
 
-def summarize_cv_results(scores:dict)->dict :
+def summarize_cv_results(scores: dict) -> dict:
+
     summary = {}
-    for metric , values in scores.items() :
-        if metric in ["test_mae","test_rmse"] :
-            values = -np.asarray(values)
-            
+
+    for metric, values in scores.items():
+
+        values = np.asarray(values)
+
+        # Convert Negative Error Metrics
+        if metric in {"test_mae", "test_rmse"}:
+
+            values = -values
+
+        # Validate Scores
+        if not np.all(np.isfinite(values)):
+
+            raise ValueError(
+                f"Invalid cross-validation scores: {metric}"
+            )
+
+        # Calculate Mean and Standard Deviation
         summary[metric] = {
-            "mean" : float(np.mean(values)),
-            "std" : float(np.std(values))
+            "mean": float(np.mean(values)),
+            "std": float(np.std(values))
         }
+
     return summary
 
-def cross_validate_models(models:dict[str,BaseEstimator],preprocesser:ColumnTransformer,x_train:pd.DataFrame,y_train:pd.Series,task:Literal["classification","regression"],cv:int=5,random_state:int=42) -> dict :
+def cross_validate_models(models: dict[str, BaseEstimator],preprocessor: ColumnTransformer,x_train: pd.DataFrame,y_train: pd.Series,task: Literal["classification", "regression"],cv: int = 5,random_state: int = 42) -> dict:
+
     results = {}
-    for model_name , model in models.items() :
-        print(f"Evaluate {model_name} ")
-        try :
-            scores = cross_validate_model(model=model,preprocesser=preprocesser,x_train=x_train,y_train=y_train,task=task,cv=cv,random_state=random_state)
-            summary = summarize_cv_results(scores)
+
+    for model_name, model in models.items():
+
+        print(f"Evaluating {model_name}...")
+
+        try:
+
+            # Run Cross Validation
+            scores = cross_validate_model(
+                model=model,
+                preprocessor=preprocessor,
+                x_train=x_train,
+                y_train=y_train,
+                task=task,
+                cv=cv,
+                random_state=random_state
+            )
+
+            # Summarize Results
+            summary = summarize_cv_results(
+                scores
+            )
+
+            # Store Successful Results
             results[model_name] = {
-                "status":"success",
-                "metrics" : summary
+                "status": "success",
+                "metrics": summary
             }
-        except Exception as e :
+
+        except Exception as e:
+
+            print(f"Model failed: {model_name}")
+            print(f"Error: {e}")
+
+            # Store Failed Results
             results[model_name] = {
-                "status":"failed",
-                "error":str(e)
+                "status": "failed",
+                "error": str(e)
             }
+
     return results

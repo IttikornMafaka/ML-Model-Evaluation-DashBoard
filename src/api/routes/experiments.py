@@ -12,6 +12,10 @@ from src.services.prediction_service import predict
 from fastapi.responses import FileResponse
 from src.services.experiment_service import initialize_experiment,generate_experiment_suggestions,approve_experiment_suggestions,run_experiment
 import traceback
+from src.schemas.feature_coverage import PreprocessingPreview
+from src.services.experiment_service import preview_preprocessing
+from src.schemas.tuning import TuningRequest,TuningResponse
+from src.services.experiment_service import tune_experiment
 
 router = APIRouter(prefix="/experiments",tags=["Experiments"])
 
@@ -47,6 +51,26 @@ def generate_suggestions_endpoint(experiment_id: UUID) -> SuggestionReport:
         ) from e
 
     except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        ) from e
+        
+# Preprocessing Preview
+
+@router.post("/{experiment_id}/preprocessing/preview",response_model=PreprocessingPreview)
+def preview_preprocessing_endpoint(experiment_id: UUID,request: ApprovalRequest) -> PreprocessingPreview:
+
+    try:
+
+        return preview_preprocessing(experiment_id=str(experiment_id),request=request)
+
+    except FileNotFoundError as e:
+
+        raise HTTPException(status_code=404,detail=str(e)) from e
+
+    except ValueError as e:
+
         raise HTTPException(
             status_code=400,
             detail=str(e)
@@ -91,6 +115,30 @@ def run_experiment_endpoint(experiment_id: UUID) -> BenchmarkReport:
 
     except ValueError as e:
         traceback.print_exc()
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        ) from e
+        
+@router.post("/{experiment_id}/tune",response_model=TuningResponse,status_code=201)
+def tune_experiment_endpoint(experiment_id: UUID,request: TuningRequest) -> TuningResponse:
+
+    try:
+
+        return tune_experiment(
+            experiment_id=str(experiment_id),
+            request=request
+        )
+
+    except FileNotFoundError as e:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(e)
+        ) from e
+
+    except ValueError as e:
 
         raise HTTPException(
             status_code=400,

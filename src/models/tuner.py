@@ -15,6 +15,26 @@ def tune_model(model_name: str,model: BaseEstimator,preprocessor: ColumnTransfor
 
     # 2. Get Parameter Grid
     param_grid = get_param_grid(task, model_name)
+    
+    # ตรวจสอบว่ามี Parameter Grid หรือไม่
+    if not param_grid:
+
+        raise ValueError(f"No parameter grid for {model_name}")
+
+    # ดึง Parameters ที่ Pipeline รองรับ
+    available_params = pipeline.get_params(deep=True)
+
+    # รองรับทั้ง Dictionary และ List of Dictionaries
+    grids = (param_grid if isinstance(param_grid, list)else [param_grid])
+
+    # ตรวจสอบชื่อ Parameters
+    for grid in grids:
+
+        for param_name in grid:
+
+            if param_name not in available_params:
+
+                raise ValueError(f"Invalid parameter '{param_name}' "f"for model '{model_name}'")
 
     # 3. Configure Cross-validation and Scoring
     if task == "classification":
@@ -46,9 +66,10 @@ def tune_model(model_name: str,model: BaseEstimator,preprocessor: ColumnTransfor
         param_grid=param_grid,
         scoring=scoring,
         cv=cv_strategy,
-        n_jobs=-1,
+        n_jobs=4,
         refit=True,
-        error_score="raise"
+        error_score="raise",
+        verbose=1
     )
 
     # 5. Run Hyperparameter Tuning
@@ -90,22 +111,43 @@ def tune_model(model_name: str,model: BaseEstimator,preprocessor: ColumnTransfor
     return grid_search.best_estimator_, result
 
 
-def tune_top_models(leaderboard: list[dict],models: dict[str, BaseEstimator],preprocessor: ColumnTransformer,x_train: pd.DataFrame,y_train: pd.Series,task: str,cv: int = 5,random_state: int = 42) -> tuple[dict[str, Pipeline], list[dict]]:
-    
-    # 1. Select Top 3 Models
-    top_models = leaderboard[:3]
+def tune_top_models(leaderboard: list[dict],models: dict[str, BaseEstimator],preprocessor: ColumnTransformer,x_train: pd.DataFrame,y_train: pd.Series,task: str,cv: int = 5,random_state: int = 42,top_k: int = 3) -> tuple[dict[str, Pipeline], list[dict]]:
 
-    # 2. Create containers
+    # 1. Validate Top K
+
+    if not 1 <= top_k <= 3:
+        raise ValueError(
+            "top_k must be between 1 and 3"
+        )
+
+    if not leaderboard:
+        raise ValueError(
+            "No baseline models available for tuning"
+        )
+
+    # 2. Select Top K Models
+
+    top_models = leaderboard[:top_k]
+
+    # 3. Initialize Containers
+    
+
     tuned_pipelines = {}
     tuning_results = []
 
-    # 3. Tune each model
+    # 4. Tune Each Model
+
     for entry in top_models:
 
         model_name = entry["model_name"]
-        baseline_score = entry["score"]
+        baseline_score = float(entry["score"])
+
+        print("\n========== GRID SEARCH ==========")
+        print(f"Model: {model_name}")
+        print(f"Baseline Score: {baseline_score:.4f}")
 
         try:
+
             model = models[model_name]
 
             pipeline, result = tune_model(
@@ -119,25 +161,43 @@ def tune_top_models(leaderboard: list[dict],models: dict[str, BaseEstimator],pre
                 random_state=random_state
             )
 
-            # 4. Store trained pipeline
-            tuned_pipelines[model_name] = pipeline
+            # 5. Calculate Improvement
 
-            # 5. Calculate improvement
             tuned_score = result["best_score"]
 
             if task == "classification":
+
                 improvement = tuned_score - baseline_score
-            else:
+
+            elif task == "regression":
+
                 improvement = baseline_score - tuned_score
 
-            # 6. Store tuning results
+            else:
+                raise ValueError(f"Unsupported task: {task}")
+
+            # 6. Update Tuning Result
+
             result["baseline_score"] = baseline_score
-            result["improvement"] = improvement
+            result["improvement"] = float(improvement)
             result["status"] = "success"
+
+            # 7. Store Pipeline and Results
+
+
+            tuned_pipelines[model_name] = pipeline
 
             tuning_results.append(result)
 
+            print(f"Best Score: {tuned_score:.4f}")
+            print(f"Improvement: {improvement:.4f}")
+            print(f"Best Parameters: {result['best_params']}")
+            print(f"Tuning Time: {result['tuning_time']:.2f}s")
+
         except Exception as e:
+
+            print(f"Tuning failed: {model_name}")
+            print(f"Error: {e}")
 
             tuning_results.append({
                 "model_name": model_name,
@@ -145,6 +205,8 @@ def tune_top_models(leaderboard: list[dict],models: dict[str, BaseEstimator],pre
                 "status": "failed",
                 "error": str(e)
             })
+
+    # 8. Return Results
 
     return tuned_pipelines, tuning_results
 

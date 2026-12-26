@@ -45,3 +45,37 @@ class TuningReport(BaseModel):
             Field(discriminator="status")
         ]
     ] = Field(min_length=1, max_length=3)
+    
+
+class TuningRequest(BaseModel):
+    
+    model_config = ConfigDict(extra="forbid")
+
+    # ชื่อ Experiment ใหม่
+    experiment_name: str = Field(min_length=1,max_length=100)
+
+    # จำนวนโมเดลที่ต้องการ Tune
+    top_k: int = Field(default=3,ge=1,le=3)
+    
+    
+class TuningResponse(BaseModel):
+    
+    model_config = ConfigDict(extra="forbid")
+
+    original_experiment_id: str
+
+    experiment_id: str
+
+    experiment_name: str
+
+    best_model: str
+
+    selection_source: Literal["baseline", "tuned"]
+
+    baseline_score: float
+
+    final_score: float
+
+    improvement: float
+
+    tuning_report: TuningReport
